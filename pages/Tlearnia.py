@@ -1,7 +1,13 @@
 import streamlit as st
 import google.generativeai as genai
 from PIL import Image
-genai.configure(api_key="AIzaSyBKKYSi6QIpIxEc0X5nR0HPBb8IlGhYRgU")
+try:
+    api_key = st.secrets["GEMINI_KEY"]
+    genai.configure(api_key=api_key)
+except Exception:
+    st.error("Error: No se encontró la API Key en los Secrets.")
+    st.stop()
+
 model = genai.GenerativeModel('gemini-3-flash-preview')
 st.markdown("""
     <style>

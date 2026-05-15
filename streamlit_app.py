@@ -18,4 +18,4 @@ st.markdown("""
 st.markdown('<p class="title-font">TLEARNET</p>', unsafe_allow_html=True)
 st.image("dog.gif")
 if st.button("Comenzar", use_container_width=True):
-    st.switch_page("pages/Iniciar sesion.py")
+    st.switch_page("pages/Inicio.py")

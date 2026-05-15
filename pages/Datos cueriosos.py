@@ -1,6 +1,18 @@
 import streamlit as st
-import pandas as pd
 import os
+import pyrebase
+
+firebase_config = {
+    "apiKey": st.secrets["firebase"]["apiKey"],
+    "authDomain": st.secrets["firebase"]["authDomain"],
+    "projectId": st.secrets["firebase"]["projectId"],
+    "storageBucket": st.secrets["firebase"]["storageBucket"],
+    "messagingSenderId": st.secrets["firebase"]["messagingSenderId"],
+    "appId": st.secrets["firebase"]["appId"],
+    "databaseURL": st.secrets["firebase"]["databaseURL"]
+}
+firebase = pyrebase.initialize_app(firebase_config)
+db = firebase.database()
 st.markdown("""
     <style>
     .stApp {
@@ -33,58 +45,41 @@ biblioteca_curiosidades = [
     {"Titulo": "El primer mensaje de texto (SMS)","Texto": "Se envió el 3 de diciembre de 1992 y decía 'Merry Christmas'. Se envió desde una computadora porque los celulares no tenían teclado de letras."}
     ]
 st.title("¿Sabías que...? 💡")
-
 if 'usuario_logueado' in st.session_state:
     usuario = st.session_state.usuario_logueado
-    
-    if os.path.exists("usuarios_tlearnet.csv"):
-        df = pd.read_csv("usuarios_tlearnet.csv")
-        
-        if usuario in df['usuario'].values:
-            indice = df[df['usuario'] == usuario].index[0]
-            progreso = int(df.at[indice, 'progreso_curioso'])
-            
-            # Datos que quedan aun
-            if progreso < len(biblioteca_curiosidades):
-                dato = biblioteca_curiosidades[progreso]
-                
-                # DISEÑO DEL CUADRO AZUL
-                st.markdown(f"""
-                <div style="
-                    background-color: #E0F7FA; 
-                    padding: 25px; 
-                    border-radius: 20px; 
-                    border: 3px solid #4DD0E1;
-                    box-shadow: 2px 2px 10px rgba(0,0,0,0.1);
-                ">
-<h2 style="color: black; font-family: 'Arial', sans-serif; margin-top: 0; font-weight: bold;">
-{dato['Titulo']}
-</h2>
-<p style="color: black; font-size: 19px; font-family: 'Verdana', sans-serif; line-height: 1.5;">
-{dato['Texto']}
-</p>
-                </div>
-                """, unsafe_allow_html=True)
-                
-                st.write("")
-                
-                # Guarda y regresa al menú
-                if st.button("¡Qué increíble! Ver más después ➡️"):
-                    # Actuliza el progreso
-                    df.at[indice, 'progreso_curioso'] = progreso + 1
-                    df.to_csv("usuarios_tlearnet.csv", index=False)
-                    
-                    st.success("¡Dato guardado en tu memoria de héroe!")
-                    st.switch_page("pages/Pantalla Principal.py")
-            else:
-                st.balloons()
-                st.subheader("¡Vaya! Eres un experto en historia digital.")
-                st.write("Ya conoces todos los datos curiosos que tenemos por ahora.")
-                if st.button("Volver al Inicio"):
-                    st.switch_page("pages/Pantalla Principal.py")
+    usuario_key = usuario.replace(" ", "_").replace(".", "_")
+ 
+    # --- Leer progreso desde Realtime Database ---
+    data = db.child("usuarios").child(usuario_key).child("progreso_curioso").get()
+    progreso = int(data.val()) if data.val() is not None else 0
+ 
+    if progreso < len(biblioteca_curiosidades):
+        dato = biblioteca_curiosidades[progreso]
+ 
+        st.markdown(f"""
+        <div style="background-color: #E0F7FA; padding: 25px; border-radius: 20px; border: 3px solid #4DD0E1; box-shadow: 2px 2px 10px rgba(0,0,0,0.1);">
+            <h2 style="color: black; font-family: 'Arial', sans-serif; margin-top: 0; font-weight: bold;">{dato['Titulo']}</h2>
+            <p style="color: black; font-size: 19px; font-family: 'Verdana', sans-serif; line-height: 1.5;">{dato['Texto']}</p>
+        </div>
+        """, unsafe_allow_html=True)
+ 
+        st.write("")
+ 
+        if st.button("¡Qué increíble! Ver más después ➡️"):
+            # --- Guardar progreso en Realtime Database ---
+            db.child("usuarios").child(usuario_key).child("progreso_curioso").set(progreso + 1)
+            st.success("¡Dato guardado en tu memoria de héroe!")
+            st.switch_page("pages/Pantalla Principal.py")
+ 
     else:
-        st.error("Error: No se encontró la base de datos de héroes.")
+        st.balloons()
+        st.subheader("¡Vaya! Eres un experto en historia digital.")
+        st.write("Ya conoces todos los datos curiosos que tenemos por ahora.")
+        if st.button("Volver al Inicio"):
+            st.switch_page("pages/Pantalla Principal.py")
+ 
 else:
     st.warning("Héroe, primero debes iniciar sesión para descubrir secretos.")
     if st.button("Ir al Login"):
-        st.switch_page("Iniciar_sesion.py")
+        st.switch_page("app.py")
+ 
